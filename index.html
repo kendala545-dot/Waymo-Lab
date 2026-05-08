@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Waymo Strategy Analysis · Aaron Kendall</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --white:   #ffffff;
+      --green:   #00BFA5;
+      --green-dim: rgba(0,191,165,0.12);
+      --green-border: rgba(0,191,165,0.25);
+      --dark:    #1a2332;
+      --body:    #2c3e50;
+      --gray:    #637085;
+      --light:   #f7f9fb;
+      --card:    #ffffff;
+      --shadow:  0 2px 24px rgba(26,35,50,0.08);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--white);
+      color: var(--body);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 16px;
+      line-height: 1.75;
+    }
+
+    /* NAV */
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(26,35,50,0.08);
+      padding: 0 2.5rem;
+      height: 52px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav-brand {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.72rem; letter-spacing: 0.12em;
+      color: var(--green); text-transform: uppercase; font-weight: 600;
+    }
+    nav ul { list-style: none; display: flex; gap: 2rem; }
+    nav ul a {
+      font-size: 0.78rem; color: var(--gray);
+      text-decoration: none; letter-spacing: 0.04em;
+      transition: color 0.2s;
+    }
+    nav ul a:hover { color: var(--dark); }
+
+    /* HERO */
+    .hero {
+      background: var(--dark);
+      padding: 7rem 4rem 5rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(ellipse 70% 60% at 80% 50%, rgba(0,191,165,0.08) 0%, transparent 70%),
+        repeating-linear-gradient(0deg, transparent, transparent 59px, rgba(0,191,165,0.03) 59px, rgba(0,191,165,0.03) 60px),
+        repeating-linear-gradient(90deg, transparent, transparent 59px, rgba(0,191,165,0.03) 59px, rgba(0,191,165,0.03) 60px);
+      pointer-events: none;
+    }
+    .hero-inner { max-width: 900px; margin: 0 auto; position: relative; }
+    .hero-tag {
+      display: inline-block;
+      font-size: 0.65rem; letter-spacing: 0.2em;
+      color: var(--green); text-transform: uppercase; font-weight: 600;
+      border: 1px solid var(--green-border);
+      border-radius: 2px; padding: 0.25rem 0.8rem;
+      margin-bottom: 1.8rem;
+      opacity: 0; animation: fadeUp 0.6s ease 0.1s forwards;
+    }
+    .hero h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(2rem, 5vw, 3.8rem);
+      font-weight: 400; line-height: 1.12;
+      color: var(--white);
+      max-width: 700px;
+      margin-bottom: 1.5rem;
+      opacity: 0; animation: fadeUp 0.6s ease 0.25s forwards;
+    }
+    .hero h1 em { color: var(--green); font-style: italic; }
+    .hero-sub {
+      font-size: 1rem; color: rgba(255,255,255,0.55);
+      max-width: 560px; font-weight: 300;
+      margin-bottom: 2.5rem;
+      opacity: 0; animation: fadeUp 0.6s ease 0.4s forwards;
+    }
+    .hero-meta {
+      display: flex; gap: 3rem; flex-wrap: wrap;
+      opacity: 0; animation: fadeUp 0.6s ease 0.55s forwards;
+    }
+    .meta-item { display: flex; flex-direction: column; gap: 0.15rem; }
+    .meta-k {
+      font-size: 0.6rem; letter-spacing: 0.16em;
+      color: var(--green); text-transform: uppercase; font-weight: 600;
+    }
+    .meta-v { font-size: 0.85rem; color: rgba(255,255,255,0.7); }
+
+    /* SITUATION */
+    .situation {
+      background: var(--light);
+      padding: 4rem 4rem;
+      border-bottom: 1px solid rgba(26,35,50,0.06);
+    }
+    .situation-inner {
+      max-width: 800px; margin: 0 auto;
+      display: grid; grid-template-columns: 3px 1fr;
+      gap: 0 2rem;
+    }
+    .situation-line { background: var(--green); border-radius: 2px; }
+    .situation-tag {
+      font-size: 0.62rem; letter-spacing: 0.18em;
+      color: var(--green); text-transform: uppercase; font-weight: 600;
+      margin-bottom: 0.7rem; display: block;
+    }
+    .situation h2 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.6rem; font-weight: 400;
+      color: var(--dark); margin-bottom: 1rem;
+    }
+    .situation p { color: var(--gray); font-size: 0.95rem; }
+
+    /* SECTIONS */
+    .section {
+      max-width: 860px; margin: 0 auto;
+      padding: 5rem 2rem;
+      border-bottom: 1px solid rgba(26,35,50,0.06);
+      opacity: 0; transform: translateY(24px);
+      transition: opacity 0.65s ease, transform 0.65s ease;
+    }
+    .section.in { opacity: 1; transform: none; }
+
+    .sec-tag {
+      font-size: 0.6rem; letter-spacing: 0.18em;
+      color: var(--green); text-transform: uppercase; font-weight: 600;
+      display: block; margin-bottom: 0.8rem;
+    }
+    h2 {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      font-weight: 400; color: var(--dark);
+      margin-bottom: 1.5rem; line-height: 1.2;
+    }
+    h2 em { color: var(--green); font-style: italic; }
+    p { color: var(--gray); margin-bottom: 1rem; font-size: 0.95rem; }
+    p:last-child { margin-bottom: 0; }
+
+    /* ARTIFACT CARD */
+    .artifact {
+      background: var(--card);
+      border: 1px solid rgba(26,35,50,0.08);
+      border-left: 3px solid var(--green);
+      border-radius: 6px;
+      padding: 2rem;
+      margin: 2rem 0;
+      box-shadow: var(--shadow);
+    }
+    .artifact-head {
+      font-size: 0.6rem; letter-spacing: 0.16em;
+      color: var(--green); text-transform: uppercase; font-weight: 600;
+      padding-bottom: 0.9rem; margin-bottom: 1rem;
+      border-bottom: 1px solid rgba(26,35,50,0.06);
+    }
+    .artifact-body {
+      font-size: 0.88rem; color: var(--body);
+      line-height: 1.8;
+    }
+    .artifact-body p { color: var(--body); font-size: 0.88rem; margin-bottom: 0.8rem; }
+    .artifact-credit {
+      margin-top: 1rem; padding-top: 0.8rem;
+      border-top: 1px solid rgba(26,35,50,0.06);
+      font-size: 0.72rem; color: var(--gray);
+      font-style: italic;
+    }
+
+    /* STEP 1 CONCEPTS */
+    .concepts {
+      display: grid; grid-template-columns: repeat(3,1fr);
+      gap: 1rem; margin: 2rem 0;
+    }
+    .concept {
+      background: var(--light);
+      border: 1px solid rgba(26,35,50,0.06);
+      border-radius: 6px; padding: 1.4rem;
+    }
+    .concept-n {
+      font-size: 1.8rem; font-weight: 600;
+      color: var(--green); line-height: 1;
+      margin-bottom: 0.4rem;
+      font-family: 'DM Serif Display', serif;
+    }
+    .concept-l { font-size: 0.78rem; color: var(--gray); line-height: 1.4; }
+
+    /* WHAT I LEARNED */
+    .learned {
+      background: var(--light);
+      border-radius: 6px; padding: 2rem;
+      margin: 2rem 0;
+    }
+    .learned ul { list-style: none; padding: 0; }
+    .learned ul li {
+      padding: 0.5rem 0 0.5rem 1.5rem;
+      position: relative;
+      font-size: 0.9rem; color: var(--body);
+      border-bottom: 1px solid rgba(26,35,50,0.06);
+    }
+    .learned ul li:last-child { border-bottom: none; }
+    .learned ul li::before {
+      content: '';
+      position: absolute; left: 0; top: 50%;
+      transform: translateY(-50%);
+      width: 6px; height: 6px;
+      border-radius: 50%; background: var(--green);
+    }
+
+    /* FOOTER */
+    footer {
+      background: var(--dark);
+      text-align: center; padding: 4rem 2rem;
+      font-size: 0.72rem; color: rgba(255,255,255,0.4);
+      letter-spacing: 0.06em;
+    }
+    footer .name {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.4rem; color: var(--white);
+      display: block; margin-bottom: 0.5rem;
+    }
+    footer a { color: var(--green); text-decoration: none; }
+
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(16px); }
+      to   { opacity:1; transform:none; }
+    }
+
+    @media(max-width:640px){
+      .hero { padding: 5rem 1.5rem 3.5rem; }
+      .section { padding: 3.5rem 1.2rem; }
+      .concepts { grid-template-columns: 1fr; }
+      nav ul { display: none; }
+      .situation { padding: 3rem 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <span class="nav-brand">MIS 432 · AI in Business · Western Washington University</span>
+  <ul>
+    <li><a href="#s1">Deep Learning</a></li>
+    <li><a href="#s2">Perception</a></li>
+    <li><a href="#s3">World Models</a></li>
+    <li><a href="#s4">Planning</a></li>
+    <li><a href="#s5">Data Strategy</a></li>
+    <li><a href="#s6">Recommendation</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-tag">Waymo Strategy Analysis · Applied AI Decision-Making</div>
+    <h1>A Case Study in <em>Applied AI</em> Decision-Making</h1>
+    <p class="hero-sub">A multi-step simulated strategy analyst assignment at Waymo — from understanding deep learning fundamentals to recommending the company's next city launch.</p>
+    <div class="hero-meta">
+      <div class="meta-item"><span class="meta-k">Analyst</span><span class="meta-v">Aaron Kendall</span></div>
+      <div class="meta-item"><span class="meta-k">Course</span><span class="meta-v">MIS 432 · AI in Business</span></div>
+      <div class="meta-item"><span class="meta-k">School</span><span class="meta-v">Western Washington University</span></div>
+      <div class="meta-item"><span class="meta-k">Company</span><span class="meta-v">Waymo (Simulated)</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- SITUATION -->
+<div class="situation">
+  <div class="situation-inner">
+    <div class="situation-line"></div>
+    <div>
+      <span class="situation-tag">The Situation</span>
+      <h2>The Austin Incident</h2>
+      <p>Two weeks ago in Austin, Texas, a Waymo car hesitated for 14 seconds at an unprotected left turn. No safety issue, but the rider gave it a 2-star review and tweeted about it. Engineering said it was both a perception problem and a planner problem. The VP of Strategy asked me to figure out what that meant and to recommend which city Waymo should launch in next.</p>
+    </div>
+  </div>
+</div>
+
+<!-- STEP 1 -->
+<section class="section" id="s1">
+  <span class="sec-tag">Step 1 · Deep Learning Basics</span>
+  <h2>How Deep Learning <em>Actually Works</em></h2>
+
+  <p>I trained a small neural network by hand, labeling images as cat or not a cat and watching the network's feature weights shift with each labeled example. I then studied a four-stage visualization of a convolutional neural network processing a pedestrian image from raw pixels, to edges, to body parts, to the final object classification. Finally I examined a long tail frequency chart showing that a handful of common driving scenarios dominate real-world mileage while thousands of rare scenarios together make up the situations most likely to cause AI failure.</p>
+
+  <div class="concepts">
+    <div class="concept">
+      <div class="concept-n">01</div>
+      <div class="concept-l"><strong style="color:var(--dark)">Neural Networks</strong><br>Learn from labeled examples -- the more examples, the smarter the model gets.</div>
+    </div>
+    <div class="concept">
+      <div class="concept-n">02</div>
+      <div class="concept-l"><strong style="color:var(--dark)">CNNs Build in Layers</strong><br>Raw pixels become edges, edges become shapes, shapes become objects.</div>
+    </div>
+    <div class="concept">
+      <div class="concept-n">03</div>
+      <div class="concept-l"><strong style="color:var(--dark)">The Long Tail Problem</strong><br>Models are only as good as the edge cases in their training data.</div>
+    </div>
+  </div>
+
+  <div class="artifact">
+    <div class="artifact-head">// Step 1 Reflection</div>
+    <div class="artifact-body">
+      <p>A neural network is a system that learns from patterns over time, similar to how the human brain processes information. It is called deep because it has many layers of connections stacked on top of each other, each one building on what the previous layer learned. The more labeled examples you give it, the more accurately it can predict future patterns, and when the machine makes a mistake a human can correct it so it learns from that too.</p>
+      <p>Before approving the deal, the single question I would ask the CEO is whether the model has been tested on X-ray data from outside the Boston hospital system. The concern is that different hospitals use different imaging equipment and the AI may have learned patterns specific to one system rather than patterns that generalize across all of them, which means that 94% accuracy number may not hold up in rural Kentucky at all.</p>
+    </div>
+  </div>
+</section>
+
+<!-- STEP 2 -->
+<section class="section" id="s2">
+  <span class="sec-tag">Step 2 · Deep Learning at Waymo</span>
+  <h2>Training Waymo's <em>Perception Model</em></h2>
+
+  <p>I played the role of a Waymo ML analyst evaluating three training dataset vendors: Dataset A (Easy Miles, sunny Phoenix frames, $100M), Dataset B (Balanced, mixed conditions, $180M), and Dataset C (Edge-Case Heavy, rare scenarios, $300M). I trained a simulated perception network on each and observed how its accuracy differed on routine versus edge-case test scenes. I then drafted a CFO-facing email defending my dataset choice.</p>
+
+  <div class="artifact">
+    <div class="artifact-head">// CFO Email · Dataset Recommendation</div>
+    <div class="artifact-body">
+      <p><strong>Subject: Dataset Recommendation — Edge-Case Heavy (Dataset C)</strong></p>
+      <p>Hi [CFO Name],</p>
+      <p>I'm recommending we go with Dataset C at $300M. I know that's 3x the baseline and an 18-month timeline, and I want to be direct about why I think it's the right call.</p>
+      <p>Waymo's entire business depends on public trust. One serious incident in night rain or a construction zone — a scenario Dataset A or B never trained for — doesn't just hurt our safety record, it becomes the headline that follows us into every city council meeting for the next two years. The balanced option covers common conditions reasonably well, but reasonable isn't the bar for a self-driving company. The bar is handling what a human driver would handle, including the unexpected.</p>
+      <p>The tradeoff I'm explicitly accepting is time. Tesla will ship to new cities while we're still labeling. That's a real cost. But I'd rather be 18 months behind on expansion than deploy a model that fails publicly on an edge case we could have trained for.</p>
+      <p>Dataset C is how we build a safety record worth defending.</p>
+      <p>Aaron Kendall</p>
+    </div>
+    <div class="artifact-credit">Drafted with Claude and edited for voice and accuracy.</div>
+  </div>
+</section>
+
+<!-- STEP 3 -->
+<section class="section" id="s3">
+  <span class="sec-tag">Step 3 · World Models</span>
+  <h2>Where the Car <em>Practices</em></h2>
+
+  <p>I explored how Waymo uses a world model — an AI trained on reality that can generate driving scenarios that have never been recorded — to solve the long tail problem from Step 1. I built 3 rare scenarios by composing four ingredients each and saw how the world model assembles them from learned knowledge rather than recorded footage. Those 3 scenarios would have required roughly 272 million real-world miles to encounter naturally. I then drafted an internal brief arguing that world model investment is a strategic moat, not just an R&D expense.</p>
+
+  <div class="artifact">
+    <div class="artifact-head">// World Model Investment Brief</div>
+    <div class="artifact-body">
+      <p><strong>To:</strong> VP of Strategy<br><strong>From:</strong> Aaron Kendall<br><strong>Re:</strong> World Model Investment — Strategic Moat, Not R&D Overhead</p>
+      <p>Our world model does something no fleet on Earth can: it builds the exact scenario the car is weakest on and generates hundreds of variations overnight. Real-world driving is passive, you encounter what the road gives you. The world model is active, you target what the car needs most.</p>
+      <p>Take one example from my analysis: a pedestrian at a crosswalk, nighttime, heavy rain, wearing a Halloween costume. That scenario requires roughly 90 million real-world miles to encounter naturally. The world model generated it in seconds by composing four things it already understood separately. No recording of that exact situation was needed.</p>
+      <p>Tesla's volume advantage is real, 6 million cars collecting data every day is significant. But volume doesn't solve the long tail. Tesla sees rare events whenever they happen. Waymo can manufacture them on demand, retrain overnight, and close specific weaknesses before they become incidents.</p>
+      <p>If we stop investing in simulation, we lose that targeting advantage. We go from being proactive about edge cases to reactive, and in this business, reactive means waiting for something to go wrong before we fix it.</p>
+    </div>
+    <div class="artifact-credit">Drafted with Claude and edited for voice and accuracy.</div>
+  </div>
+</section>
+
+<!-- STEP 4 -->
+<section class="section" id="s4">
+  <span class="sec-tag">Step 4 · Planning with Reinforcement Learning</span>
+  <h2>Designing a <em>Defensible</em> Reward Function</h2>
+
+  <p>I designed a reward function to teach Waymo's planner how to handle the Austin-style unprotected left turn. The simulator gave me four sliders — one reward for completing a turn and three penalties for collisions, close calls, and wait time — with a 20-point penalty budget that forced real tradeoffs. I ran 1,000 simulated training attempts followed by a 300-attempt held-out test set and evaluated against three defensibility bars.</p>
+
+  <div class="artifact">
+    <div class="artifact-head">// Safety Board Defense · Reward Function</div>
+    <div class="artifact-body">
+      <p><strong>Reward settings:</strong> Completing a turn: +8 &nbsp;|&nbsp; Collision: 8 &nbsp;|&nbsp; Close call: 7 &nbsp;|&nbsp; Wait per second: 5</p>
+      <p><strong>Test results:</strong> 296/300 completions (99%) &nbsp;|&nbsp; 0 collisions &nbsp;|&nbsp; 5.1 second average wait &nbsp;|&nbsp; Result: Defensible</p>
+      <p>The reward function I'm presenting was designed to address the Austin hesitation problem while keeping safety as the top priority. On the 300-attempt test set, the policy hit all three bars: 296 successful completions against a threshold of 285, zero collisions against a threshold of one, and an average wait time of 5.1 seconds against the 8-second ceiling. I distributed the penalty budget with collision at 8 and close call at 7 because those are the outcomes that cause real harm and real reputational damage, and I kept wait time at 5 because hesitation was the original problem but not at the expense of safety. The tradeoff I explicitly accepted is that the car will still hesitate in certain edge cases, specifically situations like a pedestrian edging into a crosswalk, rather than pushing it to eliminate hesitation entirely. That is the right call because a car that occasionally waits a beat too long is a manageable problem, and a car that takes unsafe gaps to avoid a time penalty is not.</p>
+    </div>
+    <div class="artifact-credit">Drafted with Claude and edited for voice and accuracy.</div>
+  </div>
+</section>
+
+<!-- STEP 5 -->
+<section class="section" id="s5">
+  <span class="sec-tag">Step 5 · Data Strategy</span>
+  <h2>Building a <em>Data Moat</em></h2>
+
+  <p>I shifted from technical concepts to business strategy. I studied the contrast between Waymo's simulation-first data strategy and Tesla's fleet-first approach, and learned three questions for evaluating AI companies. I then allocated a $1B Waymo data budget across five investment categories and applied the same three questions to YouTube as a different AI company.</p>
+
+  <div class="artifact">
+    <div class="artifact-head">// $1B Budget Allocation</div>
+    <div class="artifact-body">
+      <p>Expand real-world fleet: 15% ($150M) &nbsp;|&nbsp; Build simulation capacity: 50% ($500M) &nbsp;|&nbsp; Human labelers: 10% ($100M) &nbsp;|&nbsp; LiDAR + sensor upgrades: 20% ($200M) &nbsp;|&nbsp; Data partnerships: 5% ($50M)</p>
+      <p>Results: Everyday Miles 50% &nbsp;|&nbsp; Edge Case Coverage 88% &nbsp;|&nbsp; Sensor Quality 72% &nbsp;|&nbsp; Data Cost per Mile 92%</p>
+    </div>
+  </div>
+
+  <div class="artifact">
+    <div class="artifact-head">// Data Moat Evaluation · YouTube</div>
+    <div class="artifact-body">
+      <p>YouTube's data comes directly from its users, specifically the billions of watch sessions, clicks, skips, likes, shares, and search queries that happen on the platform every single day. Every time someone watches a video, pauses it, rewinds it, or clicks away after 10 seconds, that behavior gets fed back into the recommendation algorithm. The scale is almost impossible to overstate because YouTube has over 2 billion logged-in users and over 500 hours of video uploaded every minute, which means the data pool is not just large but constantly refreshing with new content and new user reactions to that content.</p>
+      <p>The data pipeline compounds automatically because every new user who joins YouTube makes the recommendation algorithm smarter for everyone else, and every new video uploaded gives the algorithm more signal about what kinds of content people engage with. This is different from a one-shot dataset because YouTube doesn't have to go out and collect data, it just has to keep the platform running and the data comes to them. The more people use it the better the recommendations get, which attracts more users, which generates more data, and the cycle keeps feeding itself.</p>
+      <p>A competitor could not replicate this with money alone because the moat isn't the algorithm, it's the years of accumulated behavioral data tied to specific users and their preferences over time. You could build a video platform tomorrow and spend billions on engineering but you would still be starting from zero on user history, which means your recommendations would be generic and your users would have a worse experience, which is exactly why every competitor to YouTube has struggled to gain meaningful ground.</p>
+      <p><strong>Verdict: YouTube's data moat is strong because their behavioral data pipeline compounds automatically with scale and cannot be replicated by a new entrant regardless of how much money they spend.</strong></p>
+    </div>
+    <div class="artifact-credit">Drafted with Claude and edited for voice and accuracy.</div>
+  </div>
+</section>
+
+<!-- STEP 6 -->
+<section class="section" id="s6">
+  <span class="sec-tag">Step 6 · The Recommendation</span>
+  <h2>City #5: <em>Seattle, Washington</em></h2>
+
+  <p>I brought everything together by analyzing three real-world Waymo social license incidents and weighing the specific environment in four candidate cities against what I learned about perception, world model needs, planner behavior, and data moat growth. My recommendation is Seattle.</p>
+
+  <div class="artifact">
+    <div class="artifact-head">// Recommendation Memo · VP of Strategy</div>
+    <div class="artifact-body">
+      <p><strong>To:</strong> VP of Strategy<br><strong>From:</strong> Aaron Kendall<br><strong>Re:</strong> City #5 Recommendation — Seattle, WA</p>
+      <p>My recommendation is Seattle. The regulatory environment there is more tech friendly than any of the other candidates, which means less time fighting for permits and more time building a safety record. That matters right now because every month we spend on regulatory battles is a month Tesla is collecting miles.</p>
+      <p>Seattle's weather is also the right kind of hard. Constant rain, hills, and construction zones are exactly the edge cases we invested in with Dataset C and trained against in our world model scenarios. The data we collect there doesn't just serve Seattle, it strengthens our perception model for every rainy city we enter after it.</p>
+      <p>The risk I'm explicitly accepting is the Amalgamated Transit Union. Seattle's transit worker presence is organized and has been watching autonomous expansion carefully. If we give them a reason to mobilize the way New York's unions did, it could stall operations before we build any meaningful track record. Our mitigation plan is to move early on community engagement, specifically by offering remote operator roles to local drivers before opposition has a chance to organize, and by partnering with the Seattle Department of Transportation on joint safety reviews from day one.</p>
+      <p>In the first six months I'd watch two things: how the perception model handles the rain and hills in real conditions, and whether union leadership is engaging with us or mobilizing against us. Those two signals will tell us whether this was the right call.</p>
+    </div>
+    <div class="artifact-credit">Drafted with Claude and edited for voice and accuracy.</div>
+  </div>
+</section>
+
+<!-- WHAT I LEARNED -->
+<section class="section" id="learned">
+  <span class="sec-tag">Takeaways</span>
+  <h2>What I Can Now Apply to <em>Any AI Company</em></h2>
+  <div class="learned">
+    <ul>
+      <li>The long tail problem: common scenarios are easy to solve, rare ones are where AI products fail in the real world</li>
+      <li>World models and transfer learning: generating rare scenarios on demand is more powerful than waiting to encounter them through fleet driving</li>
+      <li>The alignment problem: making an AI's goals line up with what humans actually want is harder than it sounds, and every reward function change fixes one failure mode and risks creating another</li>
+      <li>The prediction-decision gap: predicting what's happening and deciding what to do about it are two separate problems, and the decision half is where most AI projects succeed or fail</li>
+      <li>The data moat: the AI company with the best data pipeline usually beats the company with the best code, because code can be copied but unique data cannot</li>
+      <li>Compounding advantage: better data leads to a better model, which leads to more usage, which leads to more data, and the gap between leader and follower keeps widening</li>
+      <li>Social license: the technology working is necessary but not sufficient — community trust determines whether a company can operate at all</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <span class="name">Aaron Kendall</span>
+  MIS 432 · AI in Business · Western Washington University<br><br>
+  <a href="mailto:kendala8@wwu.edu">kendala8@wwu.edu</a>
+</footer>
+
+<script>
+  const io = new IntersectionObserver(es => {
+    es.forEach(e => { if (e.isIntersecting) e.target.classList.add('in'); });
+  }, { threshold: 0.08 });
+  document.querySelectorAll('.section').forEach(s => io.observe(s));
+</script>
+</body>
+</html>
